@@ -100,7 +100,7 @@ Arquitectura recomendada: **Vercel** (frontend) + **Render** (backend) + **Mongo
 | Variable | Valor |
 |----------|-------|
 | `MONGODB_URI` | URI de MongoDB Atlas |
-| `CORS_ORIGIN` | URL de Vercel (ver paso 2) |
+| `CORS_ORIGIN` | `*.vercel.app,http://localhost:3000` o tu URL exacta de Vercel |
 | `GEMINI_API_KEY` | Tu API key de Gemini |
 
 5. Tras el deploy, copia la URL del servicio (ej. `https://poke-collection-api.onrender.com`).
@@ -130,10 +130,16 @@ NEXT_PUBLIC_API_URL=https://poke-collection-api.onrender.com/api
 Vuelve a Render y actualiza `CORS_ORIGIN` con la URL de Vercel:
 
 ```
-CORS_ORIGIN=https://poke-collection.vercel.app
+CORS_ORIGIN=*.vercel.app,http://localhost:3000
 ```
 
-Para incluir previews de Vercel, usa varios orígenes separados por coma:
+O con URL exacta:
+
+```
+CORS_ORIGIN=https://tu-app.vercel.app
+```
+
+Para incluir previews de Vercel con URL exacta:
 
 ```
 CORS_ORIGIN=https://poke-collection.vercel.app,https://poke-collection-git-main-tu-usuario.vercel.app
