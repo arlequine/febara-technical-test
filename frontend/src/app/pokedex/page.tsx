@@ -7,6 +7,7 @@ import { PokemonCard } from '@/components/PokemonCard';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { api } from '@/lib/api';
 import { PokemonSummary } from '@/types';
+import { useToast } from '@/context/ToastContext';
 
 export default function PokedexPage() {
   const [pokemon, setPokemon] = useState<PokemonSummary[]>([]);
@@ -16,7 +17,7 @@ export default function PokedexPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
-  const [message, setMessage] = useState('');
+  const { success, error: toastError } = useToast();
   const limit = 20;
 
   const loadCollection = useCallback(async () => {
@@ -35,11 +36,11 @@ export default function PokedexPage() {
       setPokemon(data.results);
       setTotalCount(data.count);
     } catch (err) {
-      console.error(err);
+      toastError(err instanceof Error ? err.message : 'Error al cargar Pokémon');
     } finally {
       setIsLoading(false);
     }
-  }, [offset]);
+  }, [offset, toastError]);
 
   useEffect(() => {
     loadCollection();
@@ -64,7 +65,7 @@ export default function PokedexPage() {
       setPokemon(data.results);
       setTotalCount(data.results.length);
     } catch (err) {
-      console.error(err);
+      toastError(err instanceof Error ? err.message : 'Error al buscar Pokémon');
     } finally {
       setIsSearching(false);
     }
@@ -78,11 +79,9 @@ export default function PokedexPage() {
         next.add(pokemonId);
         return next;
       });
-      setMessage(result.message);
-      setTimeout(() => setMessage(''), 3000);
+      success(result.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Error al agregar');
-      setTimeout(() => setMessage(''), 3000);
+      toastError(err instanceof Error ? err.message : 'Error al agregar');
     }
   };
 
@@ -113,12 +112,6 @@ export default function PokedexPage() {
           />
         </div>
       </form>
-
-      {message && (
-        <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-          {message}
-        </div>
-      )}
 
       {isLoading || isSearching ? (
         <LoadingSpinner message="Cargando Pokémon..." />

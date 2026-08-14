@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, GenerativeModel } from '@google/generative-ai';
 import { env } from '../../config/env';
 import {
   AiProvider,
@@ -7,6 +7,12 @@ import {
   parseIdentificationJson,
   PokemonCompareData,
 } from './types';
+import {
+  buildModelChain,
+  isRetryableGeminiError,
+  sleep,
+  toUserFriendlyGeminiError,
+} from './gemini.utils';
 
 /** Modelos descontinuados → reemplazo actual recomendado por Google */
 const MODEL_ALIASES: Record<string, string> = {
@@ -21,6 +27,34 @@ function resolveModel(requested: string): string {
   return MODEL_ALIASES[requested] ?? requested;
 }
 
+function generateOfflineCollectionInsights(
+  collection: CollectionPokemon[],
+  typeCount: Record<string, number>
+): string {
+  const topTypes = Object.entries(typeCount)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 3);
+
+  const dominantType = topTypes[0]?.[0] ?? 'variados';
+  const sampleNames = collection.slice(0, 5).map((p) => p.name).join(', ');
+
+  return `## Análisis de tu colección (modo offline)
+
+Tu colección tiene **${collection.length} Pokémon**. Gemini no está disponible temporalmente, pero aquí tienes un resumen basado en tus datos:
+
+### Distribución de tipos
+${topTypes.map(([type, count]) => `- **${type}**: ${count}`).join('\n') || '- Aún no hay suficientes datos de tipos'}
+
+### Observaciones
+- Tu tipo más frecuente es **${dominantType}**.
+- Algunos Pokémon de tu colección: ${sampleNames}.
+
+### Sugerencia
+Intenta generar el análisis con IA nuevamente en unos minutos, cuando la demanda de Gemini baje.
+
+> Tip: puedes cambiar \`GEMINI_MODEL=gemini-flash-lite-latest\` en Render si los errores 503 persisten.`;
+}
+
 export class GeminiProvider implements AiProvider {
   readonly info = {
     name: 'Google Gemini',
@@ -33,9 +67,46 @@ export class GeminiProvider implements AiProvider {
     this.client = new GoogleGenerativeAI(env.GEMINI_API_KEY!);
   }
 
-  private getModel() {
-    const model = resolveModel(env.GEMINI_MODEL);
-    return this.client.getGenerativeModel({ model });
+  private getModel(modelName: string): GenerativeModel {
+    return this.client.getGenerativeModel({ model: resolveModel(modelName) });
+  }
+
+  private async generateWithFallback<T>(
+    operation: string,
+    generate: (model: GenerativeModel, modelName: string) => Promise<T>
+  ): Promise<T> {
+    const models = buildModelChain(resolveModel(env.GEMINI_MODEL));
+    let lastError: unknown;
+
+    for (const modelName of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const model = this.getModel(modelName);
+          const result = await generate(model, modelName);
+          if (modelName !== resolveModel(env.GEMINI_MODEL)) {
+            console.log(`✅ Gemini ${operation} completado con modelo alternativo: ${modelName}`);
+          }
+          return result;
+        } catch (error) {
+          lastError = error;
+
+          if (!isRetryableGeminiError(error)) {
+            throw new Error(toUserFriendlyGeminiError(error));
+          }
+
+          console.warn(
+            `⚠️ Gemini ${operation} falló (${modelName}, intento ${attempt + 1}):`,
+            error instanceof Error ? error.message : error
+          );
+
+          if (attempt === 0) {
+            await sleep(1000);
+          }
+        }
+      }
+    }
+
+    throw new Error(toUserFriendlyGeminiError(lastError));
   }
 
   async generateCollectionInsights(collection: CollectionPokemon[]): Promise<string> {
@@ -64,27 +135,40 @@ Proporciona un análisis conciso (máximo 250 palabras) que incluya:
 
 Responde en formato markdown con secciones claras.`;
 
-    const result = await this.getModel().generateContent(prompt);
-    return result.response.text() || 'No se pudo generar el análisis.';
+    try {
+      const result = await this.generateWithFallback('insights', async (model) => {
+        const response = await model.generateContent(prompt);
+        return response.response.text() || 'No se pudo generar el análisis.';
+      });
+
+      return result;
+    } catch {
+      console.warn('⚠️ Gemini no disponible, usando análisis offline de colección');
+      return generateOfflineCollectionInsights(collection, typeCount);
+    }
   }
 
   async identifyPokemonFromImage(imageBase64: string, mimeType: string) {
-    const result = await this.getModel().generateContent([
-      IDENTIFY_PROMPT,
-      {
-        inlineData: {
-          mimeType,
-          data: imageBase64,
+    const result = await this.generateWithFallback('identify', async (model) => {
+      const response = await model.generateContent([
+        IDENTIFY_PROMPT,
+        {
+          inlineData: {
+            mimeType,
+            data: imageBase64,
+          },
         },
-      },
-    ]);
+      ]);
 
-    const content = result.response.text();
-    try {
-      return parseIdentificationJson(content);
-    } catch {
-      throw new Error('No se pudo interpretar la respuesta de Gemini');
-    }
+      const content = response.response.text();
+      try {
+        return parseIdentificationJson(content);
+      } catch {
+        throw new Error('No se pudo interpretar la respuesta de Gemini');
+      }
+    });
+
+    return result;
   }
 
   async comparePokemon(pokemon1: PokemonCompareData, pokemon2: PokemonCompareData) {
@@ -98,7 +182,9 @@ Stats: ${pokemon2.stats.map((s) => `${s.name}: ${s.value}`).join(', ')}
 
 Incluye: ventajas de cada uno, quién ganaría en combate y para qué situación es mejor cada Pokémon.`;
 
-    const result = await this.getModel().generateContent(prompt);
-    return result.response.text() || 'No se pudo generar la comparación.';
+    return this.generateWithFallback('compare', async (model) => {
+      const response = await model.generateContent(prompt);
+      return response.response.text() || 'No se pudo generar la comparación.';
+    });
   }
 }

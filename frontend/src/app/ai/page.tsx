@@ -6,13 +6,16 @@ import ReactMarkdown from 'react-markdown';
 import { Sparkles, Upload, GitCompare, Brain, AlertCircle } from 'lucide-react';
 import { AppLayout } from '@/components/AppLayout';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { AiProcessingLoader } from '@/components/AiProcessingLoader';
 import { api } from '@/lib/api';
 import { AiStatus } from '@/types';
 import { capitalize } from '@/lib/utils';
+import { useToast } from '@/context/ToastContext';
 
 type Tab = 'insights' | 'compare' | 'identify';
 
 export default function AiPage() {
+  const { success, error: toastError, info } = useToast();
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('insights');
   const [isLoading, setIsLoading] = useState(true);
@@ -46,11 +49,13 @@ export default function AiPage() {
 
   const handleGenerateInsights = async () => {
     setInsightsLoading(true);
+    setInsights('');
     try {
       const data = await api.getCollectionInsights();
       setInsights(data.insights);
+      success('Análisis generado correctamente');
     } catch (err) {
-      setInsights(err instanceof Error ? err.message : 'Error al generar insights');
+      toastError(err instanceof Error ? err.message : 'Error al generar insights');
     } finally {
       setInsightsLoading(false);
     }
@@ -59,11 +64,13 @@ export default function AiPage() {
   const handleCompare = async (e: React.FormEvent) => {
     e.preventDefault();
     setCompareLoading(true);
+    setComparison('');
     try {
       const data = await api.comparePokemon(Number(compareId1), Number(compareId2));
       setComparison(data.comparison);
+      success('Comparación generada');
     } catch (err) {
-      setComparison(err instanceof Error ? err.message : 'Error al comparar');
+      toastError(err instanceof Error ? err.message : 'Error al comparar');
     } finally {
       setCompareLoading(false);
     }
@@ -84,7 +91,7 @@ export default function AiPage() {
 
     const file = fileInputRef.current.files[0];
     setIdentifyLoading(true);
-
+    setIdentifyResult(null);
     try {
       const base64 = await new Promise<string>((resolve) => {
         const reader = new FileReader();
@@ -95,13 +102,21 @@ export default function AiPage() {
         reader.readAsDataURL(file);
       });
 
-      const result = addToCollection
-        ? await api.identifyAndAdd(base64, file.type)
-        : await api.identifyPokemon(base64, file.type);
-
-      setIdentifyResult(result);
+      if (addToCollection) {
+        const addResult = await api.identifyAndAdd(base64, file.type);
+        setIdentifyResult(addResult);
+        if (addResult.alreadyInCollection) {
+          info(addResult.message);
+        } else {
+          success(addResult.message);
+        }
+      } else {
+        const identifyResult = await api.identifyPokemon(base64, file.type);
+        setIdentifyResult(identifyResult);
+        success(`Pokémon identificado: ${capitalize(identifyResult.identification.pokemonName)}`);
+      }
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Error al identificar');
+      toastError(err instanceof Error ? err.message : 'Error al identificar');
     } finally {
       setIdentifyLoading(false);
     }
@@ -198,7 +213,10 @@ export default function AiPage() {
             >
               {insightsLoading ? 'Analizando...' : 'Generar análisis'}
             </button>
-            {insights && (
+            {insightsLoading && (
+              <AiProcessingLoader message="Generando análisis de tu colección..." />
+            )}
+            {!insightsLoading && insights && (
               <div className="prose-ai mt-6 rounded-xl bg-gray-50 p-6">
                 <ReactMarkdown>{insights}</ReactMarkdown>
               </div>
@@ -251,7 +269,10 @@ export default function AiPage() {
                 {compareLoading ? 'Comparando...' : 'Comparar'}
               </button>
             </form>
-            {comparison && (
+            {compareLoading && (
+              <AiProcessingLoader message="Comparando Pokémon..." />
+            )}
+            {!compareLoading && comparison && (
               <div className="prose-ai mt-6 rounded-xl bg-gray-50 p-6">
                 <ReactMarkdown>{comparison}</ReactMarkdown>
               </div>
@@ -306,7 +327,11 @@ export default function AiPage() {
               </button>
             </div>
 
-            {identifyResult && (
+            {identifyLoading && (
+              <AiProcessingLoader message="Analizando imagen con visión IA..." />
+            )}
+
+            {!identifyLoading && identifyResult && (
               <div className="mt-6 rounded-xl bg-gray-50 p-6">
                 <p className="text-lg font-bold text-gray-900">
                   {capitalize(identifyResult.identification.pokemonName)}

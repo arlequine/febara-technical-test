@@ -11,6 +11,7 @@ import { TypeBadge } from '@/components/TypeBadge';
 import { api } from '@/lib/api';
 import { PokemonDetail } from '@/types';
 import { capitalize, formatStatName } from '@/lib/utils';
+import { useToast } from '@/context/ToastContext';
 
 export default function PokemonDetailPage() {
   const params = useParams();
@@ -20,7 +21,7 @@ export default function PokemonDetailPage() {
   const [pokemon, setPokemon] = useState<PokemonDetail | null>(null);
   const [isInCollection, setIsInCollection] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [message, setMessage] = useState('');
+  const { success, error: toastError } = useToast();
 
   useEffect(() => {
     async function load() {
@@ -34,6 +35,7 @@ export default function PokemonDetailPage() {
           collectionData.items.some((i) => i.pokemonId === pokemonData.id)
         );
       } catch {
+        toastError('No se pudo cargar el Pokémon');
         router.push('/pokedex');
       } finally {
         setIsLoading(false);
@@ -49,16 +51,14 @@ export default function PokemonDetailPage() {
       if (isInCollection) {
         const result = await api.removeFromCollection(pokemon.id);
         setIsInCollection(false);
-        setMessage(result.message);
+        success(result.message);
       } else {
         const result = await api.addToCollection(pokemon.id);
         setIsInCollection(true);
-        setMessage(result.message);
+        success(result.message);
       }
-      setTimeout(() => setMessage(''), 3000);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Error');
-      setTimeout(() => setMessage(''), 3000);
+      toastError(err instanceof Error ? err.message : 'Error al actualizar la colección');
     }
   };
 
@@ -81,12 +81,6 @@ export default function PokemonDetailPage() {
         <ArrowLeft size={16} />
         Volver al Pokédex
       </Link>
-
-      {message && (
-        <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-          {message}
-        </div>
-      )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         <div className="bg-gradient-to-b from-red-50 to-white px-6 py-8 text-center">

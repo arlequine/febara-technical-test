@@ -13,7 +13,12 @@ export async function generateCollectionInsights(
   collection: CollectionPokemon[]
 ): Promise<string> {
   ensureAiEnabled();
-  return getAiProvider().generateCollectionInsights(collection);
+
+  try {
+    return await getAiProvider().generateCollectionInsights(collection);
+  } catch (error) {
+    throw toAppError(error);
+  }
 }
 
 export async function identifyPokemonFromImage(
@@ -25,16 +30,7 @@ export async function identifyPokemonFromImage(
   try {
     return await getAiProvider().identifyPokemonFromImage(imageBase64, mimeType);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Error de IA';
-
-    if (message.includes('no longer available') || message.includes('is not found')) {
-      throw new AppError(
-        502,
-        `Modelo de Gemini obsoleto o inválido. Actualiza GEMINI_MODEL=gemini-flash-latest en backend/.env y reinicia el servidor. Detalle: ${message}`
-      );
-    }
-
-    throw new AppError(502, message);
+    throw toAppError(error);
   }
 }
 
@@ -43,7 +39,34 @@ export async function comparePokemon(
   pokemon2: { name: string; types: string[]; stats: Array<{ name: string; value: number }> }
 ): Promise<string> {
   ensureAiEnabled();
-  return getAiProvider().comparePokemon(pokemon1, pokemon2);
+
+  try {
+    return await getAiProvider().comparePokemon(pokemon1, pokemon2);
+  } catch (error) {
+    throw toAppError(error);
+  }
+}
+
+function toAppError(error: unknown): AppError {
+  const message = error instanceof Error ? error.message : 'Error de IA';
+
+  if (message.includes('no longer available') || message.includes('is not found')) {
+    return new AppError(
+      502,
+      'Modelo de Gemini obsoleto o inválido. Actualiza GEMINI_MODEL=gemini-flash-lite-latest en Render.'
+    );
+  }
+
+  if (
+    message.includes('alta demanda') ||
+    message.includes('límite de peticiones') ||
+    message.includes('503') ||
+    message.includes('429')
+  ) {
+    return new AppError(503, message);
+  }
+
+  return new AppError(502, message);
 }
 
 export function checkAiAvailability(): {

@@ -4,14 +4,16 @@ import { useState, FormEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { AuthShell } from '@/components/AuthShell';
+import { useToast } from '@/context/ToastContext';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, isAuthenticated, isLoading } = useAuth();
+  const { success, error: toastError } = useToast();
   const router = useRouter();
 
   useEffect(() => {
@@ -26,35 +28,30 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
     setIsSubmitting(true);
 
     try {
       await register(email, password, name);
+      success('¡Cuenta creada exitosamente!');
       router.push('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al registrarse');
+      toastError(err instanceof Error ? err.message : 'Error al registrarse');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-red-500 via-red-600 to-orange-500 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500 text-2xl font-bold text-white">
+    <AuthShell>
+        <div className="mb-6 text-center sm:mb-8">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500 text-xl font-bold text-white sm:h-16 sm:w-16 sm:text-2xl">
             P
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Crear cuenta</h1>
-          <p className="mt-1 text-gray-500">Únete a PokéCollection</p>
+          <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Crear cuenta</h1>
+          <p className="mt-1 text-sm text-gray-500 sm:text-base">Únete a PokéCollection</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>
-          )}
-
           <div>
             <label htmlFor="name" className="mb-1 block text-sm font-medium text-gray-700">
               Nombre
@@ -66,7 +63,8 @@ export default function RegisterPage() {
               onChange={(e) => setName(e.target.value)}
               required
               minLength={2}
-              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+              autoComplete="name"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
               placeholder="Tu nombre"
             />
           </div>
@@ -81,7 +79,8 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+              autoComplete="email"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
               placeholder="tu@email.com"
             />
           </div>
@@ -97,7 +96,8 @@ export default function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+              autoComplete="new-password"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
               placeholder="Mínimo 6 caracteres"
             />
           </div>
@@ -105,7 +105,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-red-500 py-3 font-medium text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg bg-red-500 py-3 text-base font-medium text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? 'Creando cuenta...' : 'Registrarse'}
           </button>
@@ -117,7 +117,6 @@ export default function RegisterPage() {
             Inicia sesión
           </Link>
         </p>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
