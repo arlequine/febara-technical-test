@@ -86,6 +86,66 @@ npm run dev:backend   # http://localhost:4000
 npm run dev:frontend  # http://localhost:3000
 ```
 
+## Despliegue en producción
+
+Arquitectura recomendada: **Vercel** (frontend) + **Render** (backend) + **MongoDB Atlas** (base de datos).
+
+### 1. Backend en Render
+
+1. Sube el repo a GitHub.
+2. En [render.com](https://render.com) → **New → Blueprint**.
+3. Conecta el repo; Render detectará `render.yaml` en la raíz.
+4. Configura las variables marcadas como secretas en el dashboard:
+
+| Variable | Valor |
+|----------|-------|
+| `MONGODB_URI` | URI de MongoDB Atlas |
+| `CORS_ORIGIN` | URL de Vercel (ver paso 2) |
+| `GEMINI_API_KEY` | Tu API key de Gemini |
+
+5. Tras el deploy, copia la URL del servicio (ej. `https://poke-collection-api.onrender.com`).
+
+> **Nota:** El plan free de Render hiberna tras inactividad; la primera petición puede tardar ~30s.
+
+### 2. Frontend en Vercel
+
+1. En [vercel.com](https://vercel.com) → **Add New Project** → importa el repo.
+2. Configura el proyecto:
+
+| Campo | Valor |
+|-------|-------|
+| Root Directory | `frontend` |
+| Framework | Next.js |
+
+3. Variable de entorno:
+
+```
+NEXT_PUBLIC_API_URL=https://poke-collection-api.onrender.com/api
+```
+
+4. Deploy. Copia la URL (ej. `https://poke-collection.vercel.app`).
+
+### 3. Conectar frontend ↔ backend
+
+Vuelve a Render y actualiza `CORS_ORIGIN` con la URL de Vercel:
+
+```
+CORS_ORIGIN=https://poke-collection.vercel.app
+```
+
+Para incluir previews de Vercel, usa varios orígenes separados por coma:
+
+```
+CORS_ORIGIN=https://poke-collection.vercel.app,https://poke-collection-git-main-tu-usuario.vercel.app
+```
+
+### Archivos de configuración incluidos
+
+| Archivo | Plataforma | Propósito |
+|---------|-----------|-----------|
+| `render.yaml` | Render | Blueprint del backend Express |
+| `frontend/vercel.json` | Vercel | Build del monorepo npm workspaces |
+
 ## Estructura del proyecto
 
 ```
