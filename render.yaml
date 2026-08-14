@@ -28,7 +28,7 @@ services:
         value: 7d
       # Orígenes permitidos (separados por coma). Usa *.vercel.app para todos los deploys de Vercel.
       - key: CORS_ORIGIN
-        value: "*.vercel.app,http://localhost:3000"
+        value: *.vercel.app,http://localhost:3000
       - key: AI_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY

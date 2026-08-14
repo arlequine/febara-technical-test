@@ -17,7 +17,13 @@ app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    cors: {
+      allowedOrigins: getAllowedOriginsList(),
+    },
+  });
 });
 
 app.use('/api/auth', authRoutes);
