@@ -1,0 +1,38 @@
+# Render Blueprint - Backend API
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Despliegue: Dashboard → New → Blueprint → conectar repo
+# O: New Web Service manual con Root Directory = . (raíz del repo)
+
+services:
+  - type: web
+    name: poke-collection-api
+    runtime: node
+    region: oregon
+    plan: free
+    branch: main
+    buildCommand: npm install && npm run build -w backend
+    startCommand: npm run start -w backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      # Render asigna PORT automáticamente
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      # URL de Vercel (actualizar tras desplegar frontend)
+      # Múltiples orígenes separados por coma para previews de Vercel
+      - key: CORS_ORIGIN
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
