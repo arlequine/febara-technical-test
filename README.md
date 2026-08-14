@@ -214,7 +214,7 @@ febara-technical-test/
 2. **JWT para autenticación**: Stateless, simple y adecuado para una SPA/SSR con Next.js.
 3. **Validación con Zod**: Tanto en backend (requests) como en configuración de entorno.
 4. **Proxy de PokéAPI en backend**: Evita CORS, permite cache futuro y centraliza la lógica de mapeo.
-5. **Proveedor de IA configurable**: Gemini por defecto (gratis), con soporte para Claude y OpenAI según el enunciado de la prueba.
+5. **Proveedor de IA configurable**: Gemini por defecto (gratis), con soporte para Claude y OpenAI.
 6. **App Router de Next.js**: Server/client components donde corresponde, con AuthContext para estado global.
 
 ## Autor
