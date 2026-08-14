@@ -1,3 +1,6 @@
+import { CorsOptions } from 'cors';
+import { env } from './env';
+
 /**
  * Comprueba si un origen está permitido.
  * Soporta:
@@ -36,4 +39,33 @@ export function parseAllowedOrigins(raw: string): string[] {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+}
+
+export function createCorsOptions(): CorsOptions {
+  const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
+
+  return {
+    origin(origin, callback) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      if (isOriginAllowed(origin, allowedOrigins)) {
+        callback(null, origin);
+        return;
+      }
+
+      console.warn(`CORS bloqueado para origen: ${origin}`);
+      callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+    optionsSuccessStatus: 204,
+  };
+}
+
+export function getAllowedOriginsList(): string[] {
+  return parseAllowedOrigins(env.CORS_ORIGIN);
 }

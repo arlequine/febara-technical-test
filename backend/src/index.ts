@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { connectDatabase } from './config/db';
-import { isOriginAllowed, parseAllowedOrigins } from './config/cors';
+import { createCorsOptions, getAllowedOriginsList } from './config/cors';
 import { env, getAiConfigMessage, isAiEnabled } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
 import authRoutes from './routes/auth.routes';
@@ -10,22 +10,10 @@ import collectionRoutes from './routes/collection.routes';
 import aiRoutes from './routes/ai.routes';
 
 const app = express();
+const corsOptions = createCorsOptions();
 
-const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
-
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || isOriginAllowed(origin, allowedOrigins)) {
-        callback(null, true);
-        return;
-      }
-      console.warn(`CORS bloqueado para origen: ${origin}`);
-      callback(null, false);
-    },
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 
 app.get('/api/health', (_req, res) => {
@@ -44,7 +32,7 @@ async function bootstrap() {
 
   app.listen(env.PORT, () => {
     console.log(`🚀 Server running on http://localhost:${env.PORT}`);
-    console.log(`🌐 CORS permitido: ${allowedOrigins.join(', ')}`);
+    console.log(`🌐 CORS permitido: ${getAllowedOriginsList().join(', ')}`);
     if (isAiEnabled) {
       console.log(`🤖 ${getAiConfigMessage()} | modelo: ${env.GEMINI_MODEL}`);
     } else {
