@@ -26,10 +26,9 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
-      # URL de Vercel (actualizar tras desplegar frontend)
-      # Múltiples orígenes separados por coma para previews de Vercel
+      # Orígenes permitidos (separados por coma). Usa *.vercel.app para todos los deploys de Vercel.
       - key: CORS_ORIGIN
-        sync: false
+        value: "*.vercel.app,http://localhost:3000"
       - key: AI_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY

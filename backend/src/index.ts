@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { connectDatabase } from './config/db';
+import { isOriginAllowed, parseAllowedOrigins } from './config/cors';
 import { env, getAiConfigMessage, isAiEnabled } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
 import authRoutes from './routes/auth.routes';
@@ -10,15 +11,16 @@ import aiRoutes from './routes/ai.routes';
 
 const app = express();
 
-const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
+const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
 
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || isOriginAllowed(origin, allowedOrigins)) {
         callback(null, true);
         return;
       }
+      console.warn(`CORS bloqueado para origen: ${origin}`);
       callback(null, false);
     },
     credentials: true,
@@ -42,6 +44,7 @@ async function bootstrap() {
 
   app.listen(env.PORT, () => {
     console.log(`🚀 Server running on http://localhost:${env.PORT}`);
+    console.log(`🌐 CORS permitido: ${allowedOrigins.join(', ')}`);
     if (isAiEnabled) {
       console.log(`🤖 ${getAiConfigMessage()} | modelo: ${env.GEMINI_MODEL}`);
     } else {
