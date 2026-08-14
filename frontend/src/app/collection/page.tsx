@@ -10,18 +10,19 @@ import { TypeBadge } from '@/components/TypeBadge';
 import { api } from '@/lib/api';
 import { CollectionItem } from '@/types';
 import { capitalize } from '@/lib/utils';
+import { useToast } from '@/context/ToastContext';
 
 export default function CollectionPage() {
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [message, setMessage] = useState('');
+  const { success, error: toastError } = useToast();
 
   const loadCollection = async () => {
     try {
       const data = await api.getCollection();
       setItems(data.items);
     } catch (err) {
-      console.error(err);
+      toastError(err instanceof Error ? err.message : 'Error al cargar la colección');
     } finally {
       setIsLoading(false);
     }
@@ -35,11 +36,9 @@ export default function CollectionPage() {
     try {
       const result = await api.removeFromCollection(pokemonId);
       setItems((prev) => prev.filter((i) => i.pokemonId !== pokemonId));
-      setMessage(result.message);
-      setTimeout(() => setMessage(''), 3000);
+      success(result.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Error al eliminar');
-      setTimeout(() => setMessage(''), 3000);
+      toastError(err instanceof Error ? err.message : 'Error al eliminar');
     }
   };
 
@@ -51,12 +50,6 @@ export default function CollectionPage() {
           {items.length} Pokémon en tu colección
         </p>
       </div>
-
-      {message && (
-        <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-          {message}
-        </div>
-      )}
 
       {isLoading ? (
         <LoadingSpinner />
